@@ -1,6 +1,6 @@
 # image_tracker
 
-Recognises three reference images in a webcam feed, whatever their rotation, and sends the result to Max/MSP over OSC.
+Recognises reference images in a webcam feed, whatever their rotation, and sends the result to Max/MSP over OSC.
 
 ```
 webcam → image_tracker.py (Python + OpenCV) → OSC (UDP 7400) → image_tracker_receiver.maxpat (Max)
