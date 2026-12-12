@@ -5,6 +5,8 @@ Recognises reference images in a webcam feed, whatever their rotation, and sends
 ```
 webcam → image_tracker.py (Python + OpenCV) → OSC (UDP 7400) → image_tracker_receiver.maxpat (Max)
 ```
+<img width="1287" height="1022" alt="recognising" src="https://github.com/user-attachments/assets/9901287c-6949-429c-8013-3d345b68dfa1" />
+
 
 ## Contents
 
