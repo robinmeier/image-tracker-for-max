@@ -20,7 +20,7 @@ webcam → image_tracker.py (Python + OpenCV) → OSC (UDP 7400) → image_track
 You need Python 3.9 or newer.
 
 ```bash
-cd image_tracker
+cd image_tracker          # or whatever the path to folder you downloaded here
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -38,12 +38,42 @@ pip install -r requirements.txt
 
    A preview window opens. Press `q` in that window to quit.
 3. Hold one of the printed images in front of the camera. The preview draws a green outline around it, and the patch shows its id, name and pose.
+4. Do something with it and enjoy!
 
 On macOS, the first run asks for camera permission for the Terminal (or whichever app runs Python). If the camera does not open, allow it in *System Settings → Privacy & Security → Camera* and run the script again.
 
 ## OSC messages
 
-All messages go to `127.0.0.1:7400` by default.
+All messages go to `127.0.0.1:7400` by default. You could send this over a network to a different computer by changing the ip address here.
+
+## How it works
+
+1. **Keypoints.** ORB, a feature detector built into OpenCV, finds small distinctive spots in each reference image and in every camera frame: corners, branch tips, the edges of the bulb. Each spot gets a binary descriptor that stays the same when the image is rotated, scaled or lit differently.
+2. **Matching.** The descriptors of each camera frame are compared with those of each reference image. A match is kept only if it is clearly better than the second-best candidate (the ratio test).
+3. **Geometric check.** RANSAC looks for a single perspective transform (a homography) that explains as many of the matches as possible. The matches that fit it are called *inliers*. Random matches don't line up, so a wrong image ends up with almost none.
+4. **Decision.** The reference with the most inliers wins if it has at least `--min-inliers` of them. The new state must then hold for a few frames before it is sent, which stops the output flickering.
+5. **Pose.** The homography projects the reference image's outline into the camera frame. The centre, angle and size come from that outline.
+
+## Tips for reliable recognition
+
+- **Matte prints.** Glare on glossy paper or a screen wipes out keypoints, especially in the sky areas.
+- **Even light.** Avoid hard shadows across the image.
+- **Size and focus.** The image should cover at least about half of the frame width and be in focus. This matters most for the bulb image.
+- **Webcam settings.** Turn off auto-focus hunting if the webcam allows it.
+- **Movement.** Fast movement blurs the image and makes recognition drop out for a moment. `--release` hides short dropouts.
+
+## Using other images
+
+Put any images into `refs/`. They are sorted by file name and get ids 1, 2, 3 and so on, so start the file names with a number. The Max patch expects three scores. For more images, add outlets to `[unpack i i i]`.
+
+Images with lots of detail and contrast work best. Large flat areas (sky, walls) give no keypoints. At startup, the script prints how many keypoints it found in each reference image. Fewer than about 200 means that image will be hard to recognise.
+
+## Troubleshooting
+
+- **"Cannot open video source":** try `--camera 1`, check the camera permission, and close other apps that are using the camera.
+- **Nothing arrives in Max:** check that the port matches (`7400` in `[udpreceive]` and in `--port`) and that only one program is listening on that port.
+- **The wrong image is reported:** run with `--verbose`, look at the scores and raise `--min-inliers`.
+- **Slow:** lower `--features` (e.g. to 600), or keep the resolution at 640×480.
 
 | Address | Arguments | When |
 |---|---|---|
@@ -81,38 +111,3 @@ Example of a tuning session:
 ```bash
 python image_tracker.py --camera 1 --verbose
 ```
-
-## How it works
-
-1. **Keypoints.** ORB, a feature detector built into OpenCV, finds small distinctive spots in each reference image and in every camera frame: corners, branch tips, the edges of the bulb. Each spot gets a binary descriptor that stays the same when the image is rotated, scaled or lit differently.
-2. **Matching.** The descriptors of each camera frame are compared with those of each reference image. A match is kept only if it is clearly better than the second-best candidate (the ratio test).
-3. **Geometric check.** RANSAC looks for a single perspective transform (a homography) that explains as many of the matches as possible. The matches that fit it are called *inliers*. Random matches don't line up, so a wrong image ends up with almost none.
-4. **Decision.** The reference with the most inliers wins if it has at least `--min-inliers` of them. The new state must then hold for a few frames before it is sent, which stops the output flickering.
-5. **Pose.** The homography projects the reference image's outline into the camera frame. The centre, angle and size come from that outline.
-
-In a test with simulated webcam views (640×480, the image filling about half the frame, many rotations, changed lighting, blur and noise), all three images were recognised every time:
-- The right image always got 78 inliers or more. A wrong image never got more than 8.
-- The bulb image is the weakest, because it is mostly empty sky with few keypoints.
-
-These were simulated views, not real camera frames, so expect lower numbers with a real camera. Check them with `--verbose`.
-
-## Tips for reliable recognition
-
-- **Matte prints.** Glare on glossy paper or a screen wipes out keypoints, especially in the sky areas.
-- **Even light.** Avoid hard shadows across the image.
-- **Size and focus.** The image should cover at least about a third of the frame width and be in focus. This matters most for the bulb image.
-- **Webcam settings.** Turn off auto-focus hunting if the webcam allows it.
-- **Movement.** Fast movement blurs the image and makes recognition drop out for a moment. `--release` hides short dropouts.
-
-## Using other images
-
-Put any images into `refs/`. They are sorted by file name and get ids 1, 2, 3 and so on, so start the file names with a number. The Max patch expects three scores. For more images, add outlets to `[unpack i i i]`.
-
-Images with lots of detail and contrast work best. Large flat areas (sky, walls) give no keypoints. At startup, the script prints how many keypoints it found in each reference image. Fewer than about 200 means that image will be hard to recognise.
-
-## Troubleshooting
-
-- **"Cannot open video source":** try `--camera 1`, check the camera permission, and close other apps that are using the camera.
-- **Nothing arrives in Max:** check that the port matches (`7400` in `[udpreceive]` and in `--port`) and that only one program is listening on that port.
-- **The wrong image is reported:** run with `--verbose`, look at the scores and raise `--min-inliers`.
-- **Slow:** lower `--features` (e.g. to 600), or keep the resolution at 640×480.
